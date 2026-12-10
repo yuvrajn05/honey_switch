@@ -9,7 +9,7 @@ echo "   Security Middleware Test Environment Setup"
 echo "====================================================="
 echo
 
-for cmd in java node mariadb; do
+for cmd in java mvn node mariadb; do
     command -v $cmd >/dev/null 2>&1 || { echo "$cmd is required but not installed. Aborting."; exit 1; }
 done
 
@@ -72,7 +72,7 @@ HONEYPOT_PID=$!
 echo "✓ Honeypot server (PID: $HONEYPOT_PID)"
 
 cd ..
-java -cp "$MW/target/security-middleware-1.0.0.jar:$MW/lib/*" com.security.middleware.SecurityMiddleware "$MW/config.properties" > "$TEST_ENV/logs/middleware.log" 2>&1 &
+java -jar "$MW/target/security-middleware-1.0.0.jar" "$MW/config.properties" > "$TEST_ENV/logs/middleware.log" 2>&1 &
 MIDDLEWARE_PID=$!
 echo "✓ Security middleware (PID: $MIDDLEWARE_PID)"
 
@@ -80,7 +80,10 @@ echo -e "$REAL_PID\n$HONEYPOT_PID\n$MIDDLEWARE_PID" > "$TEST_ENV/logs/pids.txt"
 
 echo
 echo "====================================================="
-echo "All services started! Access the interface at:"
-echo "http://localhost/index.html"
-echo "To stop all services, run: ./Control-Scripts/stop.sh"
+echo "All services started:"
+echo "  Middleware (send traffic here): http://localhost:8080"
+echo "  Real backend:                   http://localhost:3001"
+echo "  Honeypot:                       http://localhost:3002"
+echo "Dashboard: cd $MW/python_interface && python app.py  (http://localhost:5000)"
+echo "To stop all services, run: ./ControlScripts/stop.sh"
 echo "====================================================="
