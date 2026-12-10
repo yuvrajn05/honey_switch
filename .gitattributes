@@ -1,0 +1,7 @@
+# Normalise line endings (shell scripts must stay LF to run on Linux/WSL)
+* text=auto
+*.sh text eol=lf
+
+# GitHub language stats: the dashboard HTML template is markup, not the
+# project's main language.
+*.html linguist-detectable=false
