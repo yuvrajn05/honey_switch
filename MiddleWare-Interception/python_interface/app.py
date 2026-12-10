@@ -5,6 +5,7 @@ import json
 import os
 from datetime import datetime
 import configparser
+import ipaddress
 
 app = Flask(__name__)
 
@@ -36,6 +37,18 @@ DB_CONFIG = {
     'password': os.environ.get('DB_PASSWORD', ''),
     'database': DB_URL.split('/')[-1]
 }
+
+def parse_ip(value):
+    """Return the IP address as a normalised string, or None if invalid.
+
+    Only a real IPv4/IPv6 address is ever passed to the firewall command, so
+    a request body cannot inject extra shell commands.
+    """
+    try:
+        return str(ipaddress.ip_address(str(value).strip()))
+    except ValueError:
+        return None
+
 
 def get_db_connection():
     """Create and return a database connection"""
@@ -108,14 +121,18 @@ def flag_ip():
     
     if not ip_address:
         return jsonify({"error": "No IP address provided"}), 400
+
+    ip_address = parse_ip(ip_address)
+    if ip_address is None:
+        return jsonify({"error": "Invalid IP address"}), 400
     
     try:
         # For Linux systems using iptables
         # In a production environment, you would want more robust handling
         # and possibly use a more secure method to add firewall rules
         if os.name == 'posix':  # Linux/Unix
-            cmd = f"sudo ip6tables -A INPUT -s {ip_address} -j DROP"
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+            cmd = ["sudo", "ip6tables", "-A", "INPUT", "-s", ip_address, "-j", "DROP"]
+            result = subprocess.run(cmd, capture_output=True, text=True)
             
             if result.returncode != 0:
                 return jsonify({"error": f"Failed to block IP: {result.stderr}"}), 500
@@ -123,7 +140,7 @@ def flag_ip():
         # For Windows systems using Windows Firewall
         elif os.name == 'nt':  # Windows
             cmd = f'netsh advfirewall firewall add rule name="Block IP {ip_address}" dir=in action=block remoteip={ip_address}'
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+            result = subprocess.run(cmd, capture_output=True, text=True)
             
             if result.returncode != 0:
                 return jsonify({"error": f"Failed to block IP: {result.stderr}"}), 500
@@ -237,12 +254,16 @@ def unflag_ip():
     
     if not ip_address:
         return jsonify({"error": "No IP address provided"}), 400
+
+    ip_address = parse_ip(ip_address)
+    if ip_address is None:
+        return jsonify({"error": "Invalid IP address"}), 400
     
     try:
         # For Linux systems using iptables
         if os.name == 'posix':  # Linux/Unix
-            cmd = f"sudo ip6tables -D INPUT -s {ip_address} -j DROP"
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+            cmd = ["sudo", "ip6tables", "-D", "INPUT", "-s", ip_address, "-j", "DROP"]
+            result = subprocess.run(cmd, capture_output=True, text=True)
             
             if result.returncode != 0:
                 return jsonify({"error": f"Failed to unblock IP: {result.stderr}"}), 500
@@ -250,7 +271,7 @@ def unflag_ip():
         # For Windows systems using Windows Firewall
         elif os.name == 'nt':  # Windows
             cmd = f'netsh advfirewall firewall delete rule name="Block IP {ip_address}"'
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+            result = subprocess.run(cmd, capture_output=True, text=True)
             
             if result.returncode != 0:
                 return jsonify({"error": f"Failed to unblock IP: {result.stderr}"}), 500
@@ -311,4 +332,5 @@ def setup_blocked_ips_table():
 
 if __name__ == '__main__':
     setup_blocked_ips_table()
-    app.run(debug=True)
+    # Debug mode exposes an interactive debugger; only enable it explicitly.
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
