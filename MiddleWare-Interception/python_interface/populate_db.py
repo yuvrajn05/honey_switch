@@ -1,4 +1,5 @@
 # populate_db.py
+import os
 import mysql.connector
 import random
 from datetime import datetime, timedelta
@@ -6,10 +7,11 @@ import ipaddress
 import json
 
 # Database connection configuration
+# Credentials come from environment variables (see .env.example)
 DB_CONFIG = {
-    'host': 'localhost',
-    'user': 'reon',  # Change to your MySQL username
-    'password': '$Asif@038269',  # Change to your MySQL password
+    'host': os.environ.get('DB_HOST', 'localhost'),
+    'user': os.environ.get('DB_USERNAME', ''),
+    'password': os.environ.get('DB_PASSWORD', ''),
     'database': 'security_logs'
 }
 

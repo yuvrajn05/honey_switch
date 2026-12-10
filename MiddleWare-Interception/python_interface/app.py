@@ -26,12 +26,15 @@ def load_config():
 CONFIG = load_config()
 
 # Database connection configuration from config.properties
+# Secrets come from environment variables (see .env.example); DB_URL, if set,
+# overrides db.url from config.properties.
+DB_URL = os.environ.get('DB_URL') or CONFIG.get('db.url', 'jdbc:mariadb://localhost:3306/security_logs')
 DB_CONFIG = {
-    'host': CONFIG.get('db.url', 'localhost:3306').split('/')[-2].split(':')[0],
-    'port': int(CONFIG.get('db.url', 'localhost:3306').split('/')[-2].split(':')[1]),
-    'user': CONFIG.get('db.username', ''),
-    'password': CONFIG.get('db.password', ''),
-    'database': CONFIG.get('db.url', '').split('/')[-1]
+    'host': DB_URL.split('/')[-2].split(':')[0],
+    'port': int(DB_URL.split('/')[-2].split(':')[1]),
+    'user': os.environ.get('DB_USERNAME', ''),
+    'password': os.environ.get('DB_PASSWORD', ''),
+    'database': DB_URL.split('/')[-1]
 }
 
 def get_db_connection():

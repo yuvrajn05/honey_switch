@@ -39,24 +39,24 @@ fi
 cd ..
 
 echo "Setting up MariaDB database..."
-read -s -p "Enter MySQL user password: " MYSQL_PASSWORD
-echo
-
-if [ -n "$MYSQL_PASSWORD" ]; then
-    mariadb -u reon -p"$MYSQL_PASSWORD" < "$MW/sql/setup_db.sql"
-else
-    mariadb -u root < "$MW/sql/setup_db.sql"
+# Credentials live in a git-ignored .env file (template: .env.example).
+if [ ! -f .env ]; then
+    read -r -p "Enter MariaDB username: " DB_USERNAME
+    read -r -s -p "Enter MariaDB password: " DB_PASSWORD
+    echo
+    # %q shell-escapes values so passwords containing $, spaces or quotes survive
+    (umask 077; printf 'DB_USERNAME=%q\nDB_PASSWORD=%q\n' "$DB_USERNAME" "$DB_PASSWORD" > .env)
+    echo "✓ Saved credentials to .env (git-ignored)"
 fi
+set -a
+. ./.env
+set +a
 
-if [ $? -eq 0 ]; then
+if MYSQL_PWD="$DB_PASSWORD" mariadb -u "$DB_USERNAME" < "$MW/sql/setup_db.sql"; then
     echo "✓ Database setup complete"
 else
     echo "✗ Database setup failed — run $MW/sql/setup_db.sql manually if needed"
 fi
-
-echo "Updating MySQL password in config..."
-sed -i "s|password=.*|password=$MYSQL_PASSWORD|" "$MW/config.properties"
-echo "✓ Config updated"
 echo
 
 # Start services

@@ -70,10 +70,22 @@ public class SecurityMiddleware {
         Properties props = new Properties();
         try (FileInputStream fis = new FileInputStream(path)) {
             props.load(fis);
+            // Secrets come from environment variables (see .env.example) and
+            // override anything in the properties file.
+            overrideFromEnv(props, "db.url", "DB_URL");
+            overrideFromEnv(props, "db.username", "DB_USERNAME");
+            overrideFromEnv(props, "db.password", "DB_PASSWORD");
             return props;
         } catch (IOException e) {
             System.err.println("Error loading configuration: " + e.getMessage());
             return null;
+        }
+    }
+
+    private static void overrideFromEnv(Properties props, String key, String envVar) {
+        String value = System.getenv(envVar);
+        if (value != null && !value.isEmpty()) {
+            props.setProperty(key, value);
         }
     }
 
