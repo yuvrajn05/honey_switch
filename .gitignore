@@ -1,0 +1,31 @@
+# Secrets
+.env
+!.env.example
+
+# Java / Maven
+target/
+dependency-reduced-pom.xml
+*.class
+*.jar
+
+# Node
+node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs and runtime files
+logs/
+*.log
+pids.txt
+
+# Editors / OS
+.idea/
+.vscode/
+*.iml
+*.swp
+.DS_Store
+Thumbs.db
