@@ -6,9 +6,15 @@ proxy sent the request: the real backend returns a JSON list of users, the
 honeypot returns {"status": "success", ...}. "Detected" means "sent to the
 honeypot".
 
-Usage: python3 eval/run_eval.py [proxy-url]   (default http://localhost:8080)
+The set is split once, by a hash of each payload, into a "dev" half (looked at
+while changing the detection rules) and a "test" half (held out, only scored).
+Report the test half: rules tuned on dev cannot have been fitted to it.
+
+Usage: python3 eval/run_eval.py [all|dev|test] [proxy-url]
+       (defaults: all, http://localhost:8080)
 """
 
+import hashlib
 import json
 import sys
 import urllib.error
@@ -19,7 +25,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).parent
-PROXY = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080"
+SPLIT = sys.argv[1] if len(sys.argv) > 1 else "all"
+PROXY = sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8080"
+
+
+def split_of(payload):
+    return "dev" if int(hashlib.sha256(payload.encode()).hexdigest(), 16) % 2 == 0 else "test"
 
 
 def route(payload):
@@ -38,6 +49,8 @@ def route(payload):
 
 def main():
     rows = [json.loads(line) for line in (HERE / "dataset.jsonl").open(encoding="utf-8")]
+    if SPLIT != "all":
+        rows = [r for r in rows if split_of(r["payload"]) == SPLIT]
     # the honeypot waits 2 s before answering, so run requests in parallel
     with ThreadPoolExecutor(max_workers=64) as pool:
         routes = list(pool.map(lambda r: route(r["payload"]), rows))
@@ -82,8 +95,8 @@ def main():
     # keep the misclassified samples, they show what the regexes get wrong
     missed = [r for r, w in zip(rows, routes) if r["label"] == "attack" and w == "real"]
     false_pos = [r for r, w in zip(rows, routes) if r["label"] == "benign" and w == "honeypot"]
-    out = HERE / "results"
-    out.mkdir(exist_ok=True)
+    out = HERE / "results" if SPLIT == "all" else HERE / "results" / SPLIT
+    out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     (out / "table.md").write_text("\n".join(lines) + "\n")
     for name, items in (("missed_attacks.jsonl", missed), ("false_positives.jsonl", false_pos)):
