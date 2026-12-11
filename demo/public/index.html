@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HoneySwitch live demo</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+  code, pre { font-family: ui-monospace, monospace; font-size: 0.9em; }
+  pre { background: #f4f4f4; padding: 0.75rem; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+  button { font: inherit; padding: 0.4rem 0.8rem; margin: 0 0.4rem 0.4rem 0; cursor: pointer; }
+  input { font: inherit; padding: 0.4rem; width: 100%; box-sizing: border-box; }
+  .real { color: #116b2e; } .honeypot { color: #a33100; }
+</style>
+</head>
+<body>
+<h1>HoneySwitch live demo</h1>
+<p>This page is served <em>through</em> the HoneySwitch proxy. Every request below goes to the
+proxy, which inspects it and forwards clean traffic to the real backend and attacks to a decoy
+honeypot. The honeypot answers with a fake success after a 2&nbsp;s delay, so the attacker sees
+no block. Source: <a href="https://github.com/yuvrajn05/honey_switch">github.com/yuvrajn05/honey_switch</a>.</p>
+
+<h2>Try a request</h2>
+<div id="presets">
+  <button data-q="">Normal request</button>
+  <button data-q="1' OR '1'='1">SQL injection</button>
+  <button data-q="<script>alert(1)</script>">XSS</button>
+  <button data-q="; cat /etc/passwd">Command injection</button>
+  <button data-q="../../etc/passwd">Path traversal</button>
+</div>
+<form id="custom">
+  <label for="q">Or your own value for <code>?q=</code></label>
+  <input id="q" autocomplete="off" placeholder="e.g. hello world">
+  <button type="submit" style="margin-top:0.5rem">Send</button>
+</form>
+
+<h2>Result</h2>
+<p id="summary" aria-live="polite">No request sent yet.</p>
+<pre id="body" hidden></pre>
+
+<p><small>Shared demo: data resets on restart and every visitor shares one rate limit
+(600 requests/min). Attacks are not logged in this demo.</small></p>
+
+<script>
+  const summary = document.getElementById('summary');
+  const bodyEl = document.getElementById('body');
+
+  async function send(q) {
+    const url = '/api/users' + (q ? '?q=' + encodeURIComponent(q) : '');
+    summary.textContent = 'Sending GET ' + url + ' …';
+    bodyEl.hidden = true;
+    const t0 = performance.now();
+    try {
+      const res = await fetch(url);
+      const text = await res.text();
+      const ms = Math.round(performance.now() - t0);
+      let data = null;
+      try { data = JSON.parse(text); } catch (e) {}
+      // Same rule as eval/run_eval.py: the real backend returns a list, the honeypot {status: "success"}.
+      const routed = Array.isArray(data) ? 'real' : (data && data.status === 'success') ? 'honeypot' : null;
+      summary.textContent = '';
+      const strong = document.createElement('strong');
+      strong.className = routed || '';
+      strong.textContent = routed === 'real' ? 'Clean → real backend'
+        : routed === 'honeypot' ? 'Attack detected → honeypot' : 'HTTP ' + res.status;
+      summary.append(strong, ` (HTTP ${res.status}, ${ms} ms) for GET ${url}`);
+      bodyEl.textContent = text;
+      bodyEl.hidden = false;
+    } catch (e) {
+      summary.textContent = 'Request failed: ' + e.message;
+    }
+  }
+
+  document.getElementById('presets').addEventListener('click', e => {
+    if (e.target.dataset.q !== undefined) send(e.target.dataset.q);
+  });
+  document.getElementById('custom').addEventListener('submit', e => {
+    e.preventDefault();
+    send(document.getElementById('q').value);
+  });
+</script>
+</body>
+</html>

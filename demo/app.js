@@ -15,9 +15,8 @@ const users = [
 ];
 
 // Routes
-app.get('/', (req, res) => {
-  res.json({ message: 'Real Backend Server is running!' });
-});
+// "/" serves the demo page (public/index.html), which sends test requests through the proxy
+app.use(express.static(require('path').join(__dirname, 'public')));
 
 // Get all users
 app.get('/api/users', (req, res) => {

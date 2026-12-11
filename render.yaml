@@ -1,0 +1,19 @@
+# Render Blueprint for the public HoneySwitch demo.
+# Create it in the Render dashboard: New > Blueprint > pick this repo.
+#
+# Free web services sleep after 15 minutes idle (first request then takes
+# ~1 min) and keep no state. Behind Render's load balancer all visitors share
+# one client IP, so the proxy's per-IP rate limit acts as one global limit.
+services:
+  - type: web
+    name: honeyswitch-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/users
+    envVars:
+      # The proxy listens on server.port=8080; tell Render to route there.
+      - key: PORT
+        value: "8080"
