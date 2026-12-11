@@ -171,7 +171,7 @@ The firewall block/unblock buttons in the dashboard run `sudo ip6tables` (Linux)
 ## Tests and CI
 
 ```bash
-mvn verify    # 50 unit tests: Detector, RateLimiter, admin API (on in-memory H2)
+mvn verify    # 52 unit tests: Detector, RateLimiter, header skip list, admin API (on in-memory H2)
 ```
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request:
