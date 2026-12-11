@@ -20,7 +20,7 @@ flowchart LR
 | Path | What it is |
 |---|---|
 | `pom.xml` | Parent Maven build: `mvn package` builds and tests every module |
-| `proxy/` | The proxy: `ProxyServer.java`: regex detection, routing, DB logging |
+| `proxy/` | The proxy: `ProxyServer.java` (routing, DB logging) and `Detector.java` (regex rules), with unit tests |
 | `proxy/config.properties` | Ports, backend URLs, which request parts to check (no secrets) |
 | `db/` | Database schema (`setup_db.sql`) and reset script |
 | `dashboard/` | Flask dashboard (`app.py`) and a sample-data generator (`populate_db.py`) |

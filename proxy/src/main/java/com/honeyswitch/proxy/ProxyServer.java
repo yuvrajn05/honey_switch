@@ -9,7 +9,6 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.logging.*;
-import java.util.regex.Pattern;
 import javax.servlet.ReadListener;
 import javax.servlet.ServletException;
 import javax.servlet.ServletInputStream;
@@ -89,16 +88,6 @@ public class ProxyServer {
   }
 
   private static class SecurityServlet extends HttpServlet {
-
-    private static final Pattern SQL_INJECTION_PATTERN =
-        Pattern.compile(
-            "(?i)(\\b(select|insert|delete|drop|update|alter|union)\\b\\s+.+)|(\\bor\\b\\s+\\d+=\\d+)|(--)|('|;)");
-    private static final Pattern XSS_PATTERN =
-        Pattern.compile(
-            "(?i).*(<script|javascript:|on\\w+\\s*=|<iframe|<img|alert\\(|eval\\(|document\\.|window\\.).*");
-    private static final Pattern RCE_PATTERN =
-        Pattern.compile(
-            "(?i).*(\\$\\{|#\\{|\\bexec\\b|\\beval\\b|\\bsystem\\b|Process\\.|Runtime\\.).*");
 
     private static final Logger LOGGER = Logger.getLogger(SecurityServlet.class.getName());
 
@@ -218,13 +207,13 @@ public class ProxyServer {
     private boolean containsMaliciousContent(HttpServletRequest request) {
       for (String param : request.getParameterMap().keySet()) {
         for (String value : request.getParameterValues(param)) {
-          if (isMalicious(value)) return true;
+          if (Detector.isMalicious(value)) return true;
         }
       }
       for (String header : Collections.list(request.getHeaderNames())) {
         if (!List.of("host", "connection", "accept", "content-length", "content-type")
             .contains(header.toLowerCase())) {
-          if (isMalicious(request.getHeader(header))) return true;
+          if (Detector.isMalicious(request.getHeader(header))) return true;
         }
       }
       if ("POST".equalsIgnoreCase(request.getMethod())
@@ -235,19 +224,12 @@ public class ProxyServer {
           while ((line = reader.readLine()) != null) {
             body.append(line);
           }
-          if (isMalicious(body.toString())) return true;
+          if (Detector.isMalicious(body.toString())) return true;
         } catch (IOException e) {
           LOGGER.log(Level.WARNING, "Failed to read request body", e);
         }
       }
       return false;
-    }
-
-    private boolean isMalicious(String input) {
-      if (input == null) return false;
-      return SQL_INJECTION_PATTERN.matcher(input).find()
-          || XSS_PATTERN.matcher(input).find()
-          || RCE_PATTERN.matcher(input).find();
     }
 
     private void logAttackToDatabase(HttpServletRequest request) {
@@ -286,13 +268,7 @@ public class ProxyServer {
         stmt.setString(7, userAgent);
         stmt.setTimestamp(8, new java.sql.Timestamp(timestamp.getTime()));
 
-        String combined = requestURI + parameters + requestBody;
-        String attackType = "Unknown";
-        if (SQL_INJECTION_PATTERN.matcher(combined).find()) attackType = "SQL Injection";
-        else if (XSS_PATTERN.matcher(combined).find()) attackType = "XSS";
-        else if (RCE_PATTERN.matcher(combined).find()) attackType = "RCE";
-
-        stmt.setString(9, attackType);
+        stmt.setString(9, Detector.attackType(requestURI + parameters + requestBody));
         stmt.executeUpdate();
       } catch (SQLException e) {
         LOGGER.log(Level.SEVERE, "Failed to log attack to database", e);
