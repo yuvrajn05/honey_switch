@@ -86,6 +86,16 @@ public class ProxyServer {
     }
   }
 
+  // Standard headers, plus browser-generated client hints (Sec-CH-*) and fetch metadata
+  // (Sec-Fetch-*). Chrome sends Sec-CH-UA: "Chromium";v="158", which looks like a closed
+  // SQL string; inspecting it sent every Chromium browser to the honeypot.
+  static boolean isSkippedHeader(String name) {
+    return List.of("host", "connection", "accept", "content-length", "content-type")
+            .contains(name)
+        || name.startsWith("sec-ch-")
+        || name.startsWith("sec-fetch-");
+  }
+
   private static class SecurityServlet extends HttpServlet {
 
     private static final Logger LOGGER = Logger.getLogger(SecurityServlet.class.getName());
@@ -240,10 +250,8 @@ public class ProxyServer {
       }
       if (checkHeaders) {
         for (String header : Collections.list(request.getHeaderNames())) {
-          if (!List.of("host", "connection", "accept", "content-length", "content-type")
-              .contains(header.toLowerCase())) {
-            if (Detector.isMalicious(request.getHeader(header))) return true;
-          }
+          if (!isSkippedHeader(header.toLowerCase())
+              && Detector.isMalicious(request.getHeader(header))) return true;
         }
       }
       if (checkBody

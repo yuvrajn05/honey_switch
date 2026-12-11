@@ -51,7 +51,7 @@ flowchart LR
 
 For each request the proxy:
 1. Checks the client IP's rate limit and answers `429` when it is over.
-2. Runs `Detector` on the URL path, every query/form parameter, every header except a few standard ones (`Host`, `Accept`…), and the POST/PUT body. Each value is checked as sent and after URL and HTML-entity decoding. The `security.check.*` switches in `config.properties` turn each part off; the proxy refuses to start if one is not exactly `true` or `false`.
+2. Runs `Detector` on the URL path, every query/form parameter, every header except a few standard ones (`Host`, `Accept`…) and the browser-generated `Sec-CH-*` / `Sec-Fetch-*` headers, and the POST/PUT body. Each value is checked as sent and after URL and HTML-entity decoding. The `security.check.*` switches in `config.properties` turn each part off; the proxy refuses to start if one is not exactly `true` or `false`.
 3. Forwards clean requests to the real backend. Attacks go to the honeypot, and when DB logging is on, the attack is written to MariaDB.
 
 ## Project layout
@@ -166,6 +166,7 @@ The detection evaluation and the k6 benchmark are run by hand. See [`eval/`](eva
 
 - Detection is regex-based. The normal inputs in the test set are generated, so real traffic will see some false positives. Fragments, LDAP injection and format-string attacks are not caught.
 - Jetty itself rejects `..` path traversal in the URL path with `400 Bad Request` before the detector sees it, so those requests are blocked but not sent to the honeypot or logged.
+- The eval set has no browser traffic. A live Chrome check found that Chrome's `Sec-CH-UA` header (`"Chromium";v="158"`) matched the SQLi rule and sent every Chrome request to the honeypot; those headers are now skipped. Other real-world headers may still cause false positives the 0.0% figure doesn't cover.
 - An attack found only in a header is logged with the type `Unknown`, because the type is worked out from the path, parameters and body.
 - On Linux the block button always uses `ip6tables`, so blocking an IPv4 address fails. In Docker the dashboard has no firewall access, so the button does nothing there.
 - Behind Docker's port mapping, requests sent from the same machine all come from the Docker gateway IP, so they share one rate-limit bucket.
