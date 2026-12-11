@@ -12,6 +12,7 @@
 
     <modules>
         <module>proxy</module>
+        <module>admin-api</module>
     </modules>
 
     <properties>
