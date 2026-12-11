@@ -73,6 +73,9 @@ public class ProxyServer {
       overrideFromEnv(props, "db.url", "DB_URL");
       overrideFromEnv(props, "db.username", "DB_USERNAME");
       overrideFromEnv(props, "db.password", "DB_PASSWORD");
+      overrideFromEnv(props, "backend.real.url", "BACKEND_REAL_URL");
+      overrideFromEnv(props, "backend.honeypot.url", "BACKEND_HONEYPOT_URL");
+      overrideFromEnv(props, "ratelimit.requests_per_minute", "RATE_LIMIT_PER_MINUTE");
       return props;
     } catch (IOException e) {
       System.err.println("Error loading configuration: " + e.getMessage());
@@ -97,6 +100,7 @@ public class ProxyServer {
     private final String dbUsername;
     private final String dbPassword;
     private final boolean enableLogging;
+    private final RateLimiter rateLimiter;
 
     public SecurityServlet(Properties config) throws ServletException {
       this.realBackendUrl = config.getProperty("backend.real.url");
@@ -105,6 +109,9 @@ public class ProxyServer {
       this.dbUsername = config.getProperty("db.username");
       this.dbPassword = config.getProperty("db.password");
       this.enableLogging = Boolean.parseBoolean(config.getProperty("logging.enabled", "true"));
+      this.rateLimiter =
+          new RateLimiter(
+              Integer.parseInt(config.getProperty("ratelimit.requests_per_minute", "0").trim()));
 
       try {
         FileHandler fh = new FileHandler("security-middleware.log", true);
@@ -132,6 +139,12 @@ public class ProxyServer {
     @Override
     protected void service(HttpServletRequest request, HttpServletResponse response)
         throws ServletException, IOException {
+      // getRemoteAddr is the TCP peer; X-Forwarded-For is ignored because clients can forge it
+      if (!rateLimiter.allow(request.getRemoteAddr())) {
+        response.setHeader("Retry-After", "60");
+        response.sendError(429, "Too Many Requests");
+        return;
+      }
       CachedHttpServletRequest wrappedRequest = new CachedHttpServletRequest(request);
       boolean isMalicious = containsMaliciousContent(wrappedRequest);
       String targetUrl = isMalicious ? honeypotBackendUrl : realBackendUrl;

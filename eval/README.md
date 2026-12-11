@@ -141,11 +141,14 @@ git clone --depth 1 https://github.com/danielmiessler/SecLists.git /tmp/SecLists
 git -C /tmp/SecLists checkout d5bda8ae2d59ef644dec34d6da5e76f78d62f807
 python3 eval/build_dataset.py /tmp/SecLists
 
-# 2. start the backends and the proxy, with DB logging off
+# 2. start the backends and the proxy
 #    (logging only records attacks; it does not change routing)
 mvn -q package
 (cd demo && npm ci && (node app.js &) && (node honeypot.js &))
-sed 's/^logging.enabled=true/logging.enabled=false/' proxy/config.properties > /tmp/eval.properties
+# logging off; rate limit off, since every eval request comes from one IP
+sed -e 's/^logging.enabled=true/logging.enabled=false/' \
+    -e 's/^ratelimit.requests_per_minute=.*/ratelimit.requests_per_minute=0/' \
+    proxy/config.properties > /tmp/eval.properties
 java -jar proxy/target/honeyswitch-proxy.jar /tmp/eval.properties &
 
 # 3. detection: whole set, or one half (dev / test)
