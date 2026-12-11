@@ -13,6 +13,7 @@ flowchart LR
     M -- SQLi / XSS / RCE --> H["Honeypot<br/>(Node/Express) :3002"]
     M -- attack logs --> D[(MariaDB<br/>security_logs)]
     F["Dashboard<br/>(Flask) :5000"] --> D
+    A["Admin API<br/>(Spring Boot) :8081"] --> D
 ```
 
 ## Project layout
@@ -22,6 +23,7 @@ flowchart LR
 | `pom.xml` | Parent Maven build: `mvn package` builds and tests every module |
 | `proxy/` | The proxy: `ProxyServer.java` (routing, DB logging) and `Detector.java` (regex rules), with unit tests |
 | `proxy/config.properties` | Ports, backend URLs, which request parts to check (no secrets) |
+| `admin-api/` | Spring Boot admin/analytics API: read-only JSON over the attack log, protected by an API key |
 | `db/` | Database schema (`setup_db.sql`) and reset script |
 | `dashboard/` | Flask dashboard (`app.py`) and a sample-data generator (`populate_db.py`) |
 | `demo/` | Demo real backend (`app.js`) and honeypot (`honeypot.js`) |
@@ -56,6 +58,23 @@ set -a; . ./.env; set +a
 cd dashboard && python app.py   # http://localhost:5000
 ```
 
+Admin API (needs `ADMIN_API_KEY` and the DB variables in `.env`; `setup.sh` already built the jar):
+
+```bash
+set -a; . ./.env; set +a
+java -jar admin-api/target/honeyswitch-admin-api.jar      # http://localhost:8081
+curl -H "X-API-Key: $ADMIN_API_KEY" "localhost:8081/api/attacks?limit=20"
+```
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/attacks?limit=&type=&ip=` | Newest logged attacks (limit 1–500, default 50), optionally filtered by attack type or IP |
+| `GET /api/stats/summary` | Total attacks and the count per attack type |
+| `GET /api/stats/top-ips?limit=` | IPs with the most logged attacks |
+| `GET /actuator/health` | `UP`/`DOWN`, including a database check. No key needed, so load balancers and probes can call it |
+
+Every `/api/...` call without the right `X-API-Key` header gets `401`.
+
 Stop everything with `./scripts/stop.sh`. Logs go to `demo/logs/`.
 
 ### Configuration
@@ -64,6 +83,7 @@ Stop everything with `./scripts/stop.sh`. Logs go to `demo/logs/`.
 |---|---|
 | `DB_USERNAME`, `DB_PASSWORD` | MariaDB credentials (required when `logging.enabled=true`) |
 | `DB_URL` | Optional, overrides `db.url` in `config.properties` |
+| `ADMIN_API_KEY` | Key the admin API requires in the `X-API-Key` header. The API refuses to start without one |
 | `FLASK_DEBUG` | `1` enables Flask debug mode. Off by default, never enable it on a reachable host |
 
 The firewall block/unblock buttons in the dashboard run `sudo ip6tables` (Linux) or `netsh` (Windows), so they need those privileges. Only valid IP addresses are accepted.
@@ -75,4 +95,4 @@ The firewall block/unblock buttons in the dashboard run `sudo ip6tables` (Linux)
 
 ## Tech stack
 
-Java 17 · Jetty 9 · Maven · MariaDB (JDBC) · Python · Flask · Node.js · Express
+Java 17 · Jetty 9 · Spring Boot 4 · Maven · MariaDB (JDBC) · Python · Flask · Node.js · Express
