@@ -1,0 +1,68 @@
+# docker compose up --build
+# Needs a .env next to this file with DB_USERNAME, DB_PASSWORD and ADMIN_API_KEY (see .env.example).
+# Only the proxy, dashboard and admin API are published; the backends and the
+# database are reachable only inside this network, so all traffic goes through the proxy.
+
+services:
+  proxy:
+    build: { context: ., dockerfile: proxy/Dockerfile }
+    ports: ["8080:8080"]
+    environment:
+      BACKEND_REAL_URL: http://backend:3001
+      BACKEND_HONEYPOT_URL: http://honeypot:3002
+      DB_URL: jdbc:mariadb://db:3306/security_logs
+      DB_USERNAME: ${DB_USERNAME:?set DB_USERNAME in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
+    depends_on:
+      db: { condition: service_healthy }
+      backend: { condition: service_started }
+      honeypot: { condition: service_started }
+
+  backend:
+    build: demo
+    command: ["node", "app.js"]
+
+  honeypot:
+    build: demo
+    command: ["node", "honeypot.js"]
+
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_DATABASE: security_logs
+      MARIADB_USER: ${DB_USERNAME:?set DB_USERNAME in .env}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/mysql
+      # runs only on the first start, when the volume is empty
+      - ./db/setup_db.sql:/docker-entrypoint-initdb.d/setup_db.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 20
+
+  dashboard:
+    build: dashboard
+    ports: ["5000:5000"]
+    environment:
+      DB_URL: jdbc:mariadb://db:3306/security_logs
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      db: { condition: service_healthy }
+
+  admin-api:
+    build: { context: ., dockerfile: admin-api/Dockerfile }
+    ports: ["8081:8081"]
+    environment:
+      DB_URL: jdbc:mariadb://db:3306/security_logs
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?set ADMIN_API_KEY in .env}
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  db-data:
