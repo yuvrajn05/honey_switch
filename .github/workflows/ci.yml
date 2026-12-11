@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Build and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      # compiles both modules and runs every unit test (detector, rate limiter, admin API)
+      - run: mvn -B verify
+
+  docker:
+    name: Docker Compose smoke test
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      # throwaway values for this CI run only; real ones live in a local .env
+      DB_USERNAME: ci
+      DB_PASSWORD: ci-only-password
+      ADMIN_API_KEY: ci-only-key
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start the stack
+        run: docker compose up -d --build --wait
+      - name: Clean traffic reaches the backend, attacks reach the honeypot and get logged
+        run: |
+          for i in $(seq 60); do curl -sf localhost:8081/actuator/health >/dev/null && curl -sf localhost:8080/api/users >/dev/null && break; sleep 2; done
+          curl -sf localhost:8080/api/users | grep alice > /dev/null
+          curl -sf "localhost:8080/api/users?q=1%27%20OR%20%271%27%3D%271" | grep '"status":"success"' > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8081/api/attacks)" = 401
+          curl -sf -H "X-API-Key: $ADMIN_API_KEY" localhost:8081/api/stats/summary | tee /dev/stderr | grep '"totalAttacks":1' > /dev/null
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - run: docker compose down -v
+        if: always()
