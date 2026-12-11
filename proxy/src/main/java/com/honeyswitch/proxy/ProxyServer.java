@@ -97,6 +97,8 @@ public class ProxyServer {
     private final String dbPassword;
     private final boolean enableLogging;
     private final RateLimiter rateLimiter;
+    // which parts of a request Detector inspects (security.check.* in config.properties)
+    private final boolean checkParameters, checkHeaders, checkBody, checkUri;
 
     public SecurityServlet(Properties config) throws ServletException {
       this.realBackendUrl = config.getProperty("backend.real.url");
@@ -105,6 +107,10 @@ public class ProxyServer {
       this.dbUsername = config.getProperty("db.username");
       this.dbPassword = config.getProperty("db.password");
       this.enableLogging = Boolean.parseBoolean(config.getProperty("logging.enabled", "true"));
+      this.checkParameters = enabled(config, "security.check.parameters");
+      this.checkHeaders = enabled(config, "security.check.headers");
+      this.checkBody = enabled(config, "security.check.body");
+      this.checkUri = enabled(config, "security.check.uri");
       this.rateLimiter =
           new RateLimiter(
               Integer.parseInt(config.getProperty("ratelimit.requests_per_minute", "0").trim()));
@@ -213,20 +219,36 @@ public class ProxyServer {
       }
     }
 
+    // Strict on purpose: a typo must not silently switch a check off.
+    private static boolean enabled(Properties config, String key) throws ServletException {
+      String value = config.getProperty(key, "true").trim().toLowerCase();
+      if (!value.equals("true") && !value.equals("false")) {
+        throw new ServletException(key + " must be true or false, got: " + value);
+      }
+      return value.equals("true");
+    }
+
     private boolean containsMaliciousContent(HttpServletRequest request) {
-      for (String param : request.getParameterMap().keySet()) {
-        for (String value : request.getParameterValues(param)) {
-          if (Detector.isMalicious(value)) return true;
+      // raw path, still percent-encoded; Detector decodes it before matching
+      if (checkUri && Detector.isMalicious(request.getRequestURI())) return true;
+      if (checkParameters) {
+        for (String param : request.getParameterMap().keySet()) {
+          for (String value : request.getParameterValues(param)) {
+            if (Detector.isMalicious(value)) return true;
+          }
         }
       }
-      for (String header : Collections.list(request.getHeaderNames())) {
-        if (!List.of("host", "connection", "accept", "content-length", "content-type")
-            .contains(header.toLowerCase())) {
-          if (Detector.isMalicious(request.getHeader(header))) return true;
+      if (checkHeaders) {
+        for (String header : Collections.list(request.getHeaderNames())) {
+          if (!List.of("host", "connection", "accept", "content-length", "content-type")
+              .contains(header.toLowerCase())) {
+            if (Detector.isMalicious(request.getHeader(header))) return true;
+          }
         }
       }
-      if ("POST".equalsIgnoreCase(request.getMethod())
-          || "PUT".equalsIgnoreCase(request.getMethod())) {
+      if (checkBody
+          && ("POST".equalsIgnoreCase(request.getMethod())
+              || "PUT".equalsIgnoreCase(request.getMethod()))) {
         try (BufferedReader reader = request.getReader()) {
           StringBuilder body = new StringBuilder();
           String line;
