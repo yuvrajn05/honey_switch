@@ -29,10 +29,10 @@ no block. Source: <a href="https://github.com/yuvrajn05/honey_switch">github.com
     data-why="SQL injection: the quote closes the string in the app's SQL query, and OR '1'='1' makes the condition always true, so the query returns every row instead of one.">SQL injection</button>
   <button type="button" data-q="<script>alert(1)</script>"
     data-why="Cross-site scripting (XSS): if the app echoes this into a page, the browser runs it as JavaScript, which could steal another user's session.">XSS</button>
-  <button type="button" data-q="; cat /etc/passwd"
-    data-why="Command injection: if the app passes this value to a shell command (for example ping <value>), the ; ends that command and starts a new one. Here cat /etc/passwd would print the server's list of user accounts.">Command injection</button>
-  <button type="button" data-q="../../etc/passwd"
-    data-why="Path traversal: if the app builds a file path from this value, each ../ climbs one folder up, escaping the app's folder to read /etc/passwd.">Path traversal</button>
+  <button type="button" data-q="; whoami"
+    data-why="Command injection: if the app passes this value to a shell command (for example ping <value>), the ; ends that command and starts a new one. Here whoami would reveal which account the server runs as; an attacker could put any command there.">Command injection</button>
+  <button type="button" data-q="../../config.properties"
+    data-why="Path traversal: if the app builds a file path from this value, each ../ climbs one folder up, escaping the folder it meant to serve files from to read a config file that may hold passwords.">Path traversal</button>
 </div>
 <form id="custom">
   <label for="q">Value for <code>?q=</code></label>
@@ -72,6 +72,12 @@ no block. Source: <a href="https://github.com/yuvrajn05/honey_switch">github.com
       strong.textContent = routed === 'real' ? 'Clean → real backend'
         : routed === 'honeypot' ? 'Attack detected → honeypot' : 'HTTP ' + res.status;
       summary.append(strong, ` (HTTP ${res.status}, ${ms} ms) for GET ${url}`);
+      if (!routed && data === null) {
+        // Render's edge firewall answers some well-known payloads itself, with an HTML page
+        summary.append(document.createElement('br'),
+          'This answer did not come from HoneySwitch: the hosting provider\'s firewall, in front of the demo, blocked the request before it reached the proxy. Try another payload.');
+        return;
+      }
       bodyEl.textContent = text;
       bodyEl.hidden = false;
     } catch (e) {
