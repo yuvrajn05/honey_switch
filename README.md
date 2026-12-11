@@ -1,5 +1,7 @@
 # HoneySwitch
 
+[![CI](https://github.com/yuvrajn05/honey_switch/actions/workflows/ci.yml/badge.svg)](https://github.com/yuvrajn05/honey_switch/actions/workflows/ci.yml)
+
 A security reverse proxy written in Java (Jetty). It inspects every incoming HTTP request for **SQL injection, XSS and remote-code-execution** patterns. Clean requests are forwarded to the real backend; suspicious ones are silently diverted to a **honeypot** decoy, and the attacker's IP, request and payload are logged to MariaDB. A Flask dashboard shows the attack logs and can block IPs at the firewall.
 
 Course project, Feb–Apr 2025.
