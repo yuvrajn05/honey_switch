@@ -13,14 +13,16 @@ app = Flask(__name__)
 def load_config():
     config = configparser.ConfigParser()
 
-    # Define the path to config.properties
+    # The proxy's config file; optional, since env vars (DB_URL etc.) can supply everything
     config_path = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config.properties"
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "proxy", "config.properties"
     )
 
     # Convert Java-style properties to INI format that configparser can read
-    with open(config_path, "r") as file:
-        config_content = "[DEFAULT]\n" + file.read()
+    config_content = "[DEFAULT]\n"
+    if os.path.exists(config_path):
+        with open(config_path, "r") as file:
+            config_content += file.read()
 
     config.read_string(config_content)
     return config["DEFAULT"]
@@ -354,4 +356,8 @@ def setup_blocked_ips_table():
 if __name__ == "__main__":
     setup_blocked_ips_table()
     # Debug mode exposes an interactive debugger; only enable it explicitly.
-    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
+    # FLASK_HOST=0.0.0.0 is needed inside a container; the default stays local-only.
+    app.run(
+        host=os.environ.get("FLASK_HOST", "127.0.0.1"),
+        debug=os.environ.get("FLASK_DEBUG") == "1",
+    )
