@@ -2,21 +2,57 @@
 
 [![CI](https://github.com/yuvrajn05/honey_switch/actions/workflows/ci.yml/badge.svg)](https://github.com/yuvrajn05/honey_switch/actions/workflows/ci.yml)
 
-A security reverse proxy written in Java (Jetty). It inspects every incoming HTTP request for **SQL injection, XSS and remote-code-execution** patterns. Clean requests are forwarded to the real backend; suspicious ones are silently diverted to a **honeypot** decoy, and the attacker's IP, request and payload are logged to MariaDB. A Flask dashboard shows the attack logs and can block IPs at the firewall.
+A security reverse proxy written in Java (Jetty). It inspects every incoming HTTP request for **SQL injection, XSS, command injection (RCE) and path traversal**. Clean requests are forwarded to the real backend. Suspicious ones are silently diverted to a **honeypot** decoy that answers with fake success, and the attacker's IP, request and payload are logged to MariaDB. A Spring Boot admin API and a Flask dashboard read the attack log.
 
-Course project, Feb–Apr 2025.
+Started as a course project (Feb–Apr 2025), then rebuilt with a measured detector, a Spring Boot API, rate limiting, Docker Compose and CI.
+
+## Results
+
+All numbers come from runs in [`eval/`](eval/README.md), where the commands, raw outputs and caveats are.
+
+| What | Result |
+|---|---|
+| Attacks detected (held-out test set) | **93.3%** of 1,594 SQLi / XSS / RCE payloads from SecLists |
+| Normal inputs wrongly flagged | **0.0%** of 1,243 generated inputs (names like O'Brien, emails, free text) |
+| Accuracy | 96.2% on 2,837 held-out inputs (the original detector: 83.6%, with 17.4% false positives) |
+| Latency the proxy adds | about **+0.3 ms at p50**, +0.5 ms at p99 (k6, steady 50 req/s) |
+| Throughput through the proxy | **12,500–14,100 requests/s** across runs (k6, 50 virtual users, 30 s, 0 failed) |
+
+The 0.0% false-positive rate is on generated normal inputs. Real traffic will see some false positives, as explained in [`eval/`](eval/README.md). The benchmark ran the proxy, the backends and k6 on one 4-vCPU machine.
+
+## Screenshots
+
+Flask dashboard. The top four rows are real attacks sent through the proxy; the rest is sample data from `dashboard/populate_db.py`.
+
+![Dashboard: attack log](docs/screenshots/dashboard-logs.png)
+
+![Dashboard: analysis](docs/screenshots/dashboard-analysis.png)
+
+Admin API, same data:
+
+```console
+$ curl -H "X-API-Key: $ADMIN_API_KEY" "localhost:8081/api/attacks?limit=1"
+[{"id":975,"ipAddress":"172.19.0.1","method":"GET","requestUri":"/api/users",
+  "queryString":"q=../../etc/passwd","userAgent":"curl/8.5.0",
+  "attackType":"Path Traversal","timestamp":"2026-12-11T13:53:16"}]
+```
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    C[Client] --> M["Security middleware<br/>(Java, Jetty) :8080"]
+    C[Client] --> M["Proxy (Java, Jetty) :8080<br/>rate limit → Detector"]
     M -- clean --> R["Real backend<br/>(Node/Express) :3001"]
-    M -- SQLi / XSS / RCE --> H["Honeypot<br/>(Node/Express) :3002"]
+    M -- attack --> H["Honeypot<br/>(Node/Express) :3002"]
     M -- attack logs --> D[(MariaDB<br/>security_logs)]
     F["Dashboard<br/>(Flask) :5000"] --> D
     A["Admin API<br/>(Spring Boot) :8081"] --> D
 ```
+
+For each request the proxy:
+1. Checks the client IP's rate limit and answers `429` when it is over.
+2. Runs `Detector` on every query/form parameter, every header except a few standard ones (`Host`, `Accept`…), and the POST/PUT body. Each value is checked as sent and after URL and HTML-entity decoding.
+3. Forwards clean requests to the real backend. Attacks go to the honeypot, and when DB logging is on, the attack is written to MariaDB.
 
 ## Project layout
 
@@ -24,12 +60,14 @@ flowchart LR
 |---|---|
 | `pom.xml` | Parent Maven build: `mvn package` builds and tests every module |
 | `proxy/` | The proxy: `ProxyServer.java` (routing, DB logging) and `Detector.java` (regex rules), with unit tests |
-| `proxy/config.properties` | Ports, backend URLs, which request parts to check (no secrets) |
+| `proxy/config.properties` | Port, backend URLs, DB URL, rate limit (no secrets) |
 | `admin-api/` | Spring Boot admin/analytics API: read-only JSON over the attack log, protected by an API key |
 | `db/` | Database schema (`setup_db.sql`) and reset script |
 | `dashboard/` | Flask dashboard (`app.py`) and a sample-data generator (`populate_db.py`) |
 | `demo/` | Demo real backend (`app.js`) and honeypot (`honeypot.js`) |
 | `scripts/` | `setup.sh` (build and start everything) and `stop.sh` |
+| `docs/screenshots/` | README screenshots |
+| `.github/workflows/` | CI workflow |
 | `eval/` | Labelled detection test set, evaluation script and k6 benchmark, with results |
 
 ## Running it with Docker (recommended)
@@ -112,12 +150,27 @@ Stop everything with `./scripts/stop.sh`. Logs go to `demo/logs/`.
 
 The firewall block/unblock buttons in the dashboard run `sudo ip6tables` (Linux) or `netsh` (Windows), so they need those privileges. Only valid IP addresses are accepted.
 
+## Tests and CI
+
+```bash
+mvn verify    # 50 unit tests: Detector, RateLimiter, admin API (on in-memory H2)
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request:
+1. `mvn -B verify` on JDK 17.
+2. `docker compose up --build`, then a smoke test. It checks that clean traffic reaches the backend, a SQL injection gets the honeypot's reply, the admin API rejects a missing key, and the attack was logged.
+
+The detection evaluation and the k6 benchmark are run by hand. See [`eval/`](eval/README.md).
+
 ## Known limitations
 
-- Detection is regex-based. On a held-out labelled set it catches 93.3% of attacks and flags 0.0% of the normal inputs ([eval/](eval/README.md)). The normal inputs are generated, so real traffic will see some false positives. Fragments, LDAP injection and format-string attacks are not caught.
+- Detection is regex-based. The normal inputs in the test set are generated, so real traffic will see some false positives. Fragments, LDAP injection and format-string attacks are not caught.
+- The URL path itself is not inspected, only parameters, headers and the body. An attack placed only in the path (`/files/../../etc/passwd`) gets through.
+- The `security.check.*` switches in `config.properties` are not read by the code yet; every part listed above is always checked.
+- Jetty 9.4 is end of life. Moving to Jetty 12 means switching from `javax.servlet` to `jakarta.servlet`.
 - On Linux the block button always uses `ip6tables`, so blocking an IPv4 address fails. In Docker the dashboard has no firewall access, so the button does nothing there.
 - Behind Docker's port mapping, requests sent from the same machine all come from the Docker gateway IP, so they share one rate-limit bucket.
 
 ## Tech stack
 
-Java 17 · Jetty 9 · Spring Boot 4 · Maven · Docker Compose · MariaDB (JDBC) · Python · Flask · Node.js · Express
+Java 17 · Jetty 9 · Spring Boot 4 · Maven · JUnit 5 · Docker Compose · GitHub Actions · k6 · MariaDB (JDBC) · Python · Flask · Node.js · Express
