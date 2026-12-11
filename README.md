@@ -30,7 +30,25 @@ flowchart LR
 | `scripts/` | `setup.sh` (build and start everything) and `stop.sh` |
 | `eval/` | Labelled detection test set, evaluation script and k6 benchmark, with results |
 
-## Running it (Linux / WSL)
+## Running it with Docker (recommended)
+
+Needs Docker with Compose (Docker Desktop on Windows/WSL works).
+
+```bash
+cp .env.example .env    # then fill in DB_USERNAME, DB_PASSWORD and ADMIN_API_KEY
+docker compose up --build
+```
+
+| Service | URL | Notes |
+|---|---|---|
+| proxy | http://localhost:8080 | Send all traffic here |
+| dashboard | http://localhost:5000 | Flask attack-log viewer |
+| admin-api | http://localhost:8081 | Needs the `X-API-Key` header (see below) |
+| backend, honeypot, db | not published | Reachable only inside the compose network, so traffic has to go through the proxy |
+
+The database lives in the `db-data` volume, so logged attacks survive `docker compose down`. `docker compose down -v` deletes it. The Java images are built in two stages: Maven compiles the jar, and only the jar is copied into a JRE image. All services run as non-root users.
+
+## Running it without Docker (Linux / WSL)
 
 **Requirements:** Java 17+, Maven, Node.js, MariaDB, Python 3 (for the dashboard).
 
@@ -83,16 +101,21 @@ Stop everything with `./scripts/stop.sh`. Logs go to `demo/logs/`.
 |---|---|
 | `DB_USERNAME`, `DB_PASSWORD` | MariaDB credentials (required when `logging.enabled=true`) |
 | `DB_URL` | Optional, overrides `db.url` in `config.properties` |
+| `BACKEND_REAL_URL`, `BACKEND_HONEYPOT_URL` | Optional, override the backend URLs in `config.properties` |
+| `RATE_LIMIT_PER_MINUTE` | Optional, overrides `ratelimit.requests_per_minute` (default 600, `0` turns it off) |
 | `ADMIN_API_KEY` | Key the admin API requires in the `X-API-Key` header. The API refuses to start without one |
 | `FLASK_DEBUG` | `1` enables Flask debug mode. Off by default, never enable it on a reachable host |
+
+**Rate limiting:** the proxy allows at most `ratelimit.requests_per_minute` requests per client IP in each one-minute window and answers `429 Too Many Requests` (with `Retry-After: 60`) above that. It uses the TCP peer address and ignores `X-Forwarded-For`, which clients can forge.
 
 The firewall block/unblock buttons in the dashboard run `sudo ip6tables` (Linux) or `netsh` (Windows), so they need those privileges. Only valid IP addresses are accepted.
 
 ## Known limitations
 
 - Detection is regex-based. On a held-out labelled set it catches 93.3% of attacks and flags 0.0% of the normal inputs ([eval/](eval/README.md)). The normal inputs are generated, so real traffic will see some false positives. Fragments, LDAP injection and format-string attacks are not caught.
-- On Linux the block button always uses `ip6tables`, so blocking an IPv4 address fails.
+- On Linux the block button always uses `ip6tables`, so blocking an IPv4 address fails. In Docker the dashboard has no firewall access, so the button does nothing there.
+- Behind Docker's port mapping, requests sent from the same machine all come from the Docker gateway IP, so they share one rate-limit bucket.
 
 ## Tech stack
 
-Java 17 · Jetty 9 · Spring Boot 4 · Maven · MariaDB (JDBC) · Python · Flask · Node.js · Express
+Java 17 · Jetty 9 · Spring Boot 4 · Maven · Docker Compose · MariaDB (JDBC) · Python · Flask · Node.js · Express
