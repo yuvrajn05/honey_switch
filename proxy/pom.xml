@@ -13,26 +13,21 @@
     <artifactId>honeyswitch-proxy</artifactId>
     <packaging>jar</packaging>
 
+    <properties>
+        <jetty.version>12.1.16</jetty.version>
+    </properties>
+
     <dependencies>
+        <!-- Jetty 12 with the Jakarta EE 10 servlet module (jakarta.servlet 6) -->
         <dependency>
-            <groupId>org.eclipse.jetty</groupId>
-            <artifactId>jetty-server</artifactId>
-            <version>9.4.48.v20220622</version>
-        </dependency>
-        <dependency>
-            <groupId>org.eclipse.jetty</groupId>
-            <artifactId>jetty-servlet</artifactId>
-            <version>9.4.48.v20220622</version>
-        </dependency>
-        <dependency>
-            <groupId>javax.servlet</groupId>
-            <artifactId>javax.servlet-api</artifactId>
-            <version>4.0.1</version>
+            <groupId>org.eclipse.jetty.ee10</groupId>
+            <artifactId>jetty-ee10-servlet</artifactId>
+            <version>${jetty.version}</version>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-simple</artifactId>
-            <version>1.7.36</version>
+            <version>2.0.17</version>
         </dependency>
         <dependency>
             <groupId>org.mariadb.jdbc</groupId>
