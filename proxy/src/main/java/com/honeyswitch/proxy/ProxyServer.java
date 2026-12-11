@@ -268,7 +268,10 @@ public class ProxyServer {
         stmt.setString(7, userAgent);
         stmt.setTimestamp(8, new java.sql.Timestamp(timestamp.getTime()));
 
-        stmt.setString(9, Detector.attackType(requestURI + parameters + requestBody));
+        stmt.setString(
+            9,
+            Objects.requireNonNullElse(
+                Detector.attackType(requestURI + parameters + requestBody), "Unknown"));
         stmt.executeUpdate();
       } catch (SQLException e) {
         LOGGER.log(Level.SEVERE, "Failed to log attack to database", e);
