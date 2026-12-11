@@ -19,22 +19,24 @@ flowchart LR
 
 | Path | What it is |
 |---|---|
-| `MiddleWare-Interception/src/` | The proxy (`SecurityMiddleware.java`): regex detection, routing, DB logging |
-| `MiddleWare-Interception/config.properties` | Ports, backend URLs, which request parts to check (no secrets) |
-| `MiddleWare-Interception/sql/` | Database schema (`setup_db.sql`) and reset script |
-| `MiddleWare-Interception/python_interface/` | Flask dashboard (`app.py`) and a sample-data generator (`populate_db.py`) |
-| `Test-Environment/` | Demo real backend (`app.js`) and honeypot (`honeypot.js`) |
-| `ControlScripts/` | `setup.sh` (build and start everything) and `stop.sh` |
+| `pom.xml` | Parent Maven build: `mvn package` builds and tests every module |
+| `proxy/` | The proxy: `ProxyServer.java`: regex detection, routing, DB logging |
+| `proxy/config.properties` | Ports, backend URLs, which request parts to check (no secrets) |
+| `db/` | Database schema (`setup_db.sql`) and reset script |
+| `dashboard/` | Flask dashboard (`app.py`) and a sample-data generator (`populate_db.py`) |
+| `demo/` | Demo real backend (`app.js`) and honeypot (`honeypot.js`) |
+| `scripts/` | `setup.sh` (build and start everything) and `stop.sh` |
+| `eval/` | Labelled detection test set, evaluation script and k6 benchmark, with results |
 
 ## Running it (Linux / WSL)
 
-**Requirements:** Java 11+, Maven, Node.js, MariaDB, Python 3 (for the dashboard).
+**Requirements:** Java 17+, Maven, Node.js, MariaDB, Python 3 (for the dashboard).
 
 ```bash
 # Builds the proxy, installs Node deps, creates the DB, starts proxy + backends.
 # On first run it asks for your MariaDB username/password and saves them to
 # .env (git-ignored). You can also create .env yourself from .env.example.
-./ControlScripts/setup.sh
+./scripts/setup.sh
 ```
 
 Then send traffic to the proxy:
@@ -51,10 +53,10 @@ Dashboard:
 ```bash
 pip install flask mysql-connector-python
 set -a; . ./.env; set +a
-cd MiddleWare-Interception/python_interface && python app.py   # http://localhost:5000
+cd dashboard && python app.py   # http://localhost:5000
 ```
 
-Stop everything with `./ControlScripts/stop.sh`. Logs go to `Test-Environment/logs/`.
+Stop everything with `./scripts/stop.sh`. Logs go to `demo/logs/`.
 
 ### Configuration
 
@@ -68,9 +70,9 @@ The firewall block/unblock buttons in the dashboard run `sudo ip6tables` (Linux)
 
 ## Known limitations
 
-- Detection is regex-based. The SQLi pattern treats any `'` or `;` as an attack, so legitimate input like `O'Brien` is sent to the honeypot. No measured detection rate or false-positive rate exists yet; a labelled evaluation is planned.
+- Detection is regex-based. On a labelled set of 5,615 inputs it sends 84.4% of attacks and 16.1% of normal inputs to the honeypot ([eval/](eval/README.md)). The SQLi pattern treats any `'` or `;` as an attack, so legitimate input like `O'Brien` is sent to the honeypot.
 - On Linux the block button always uses `ip6tables`, so blocking an IPv4 address fails.
 
 ## Tech stack
 
-Java 11 · Jetty 9 · Maven · MariaDB (JDBC) · Python · Flask · Node.js · Express
+Java 17 · Jetty 9 · Maven · MariaDB (JDBC) · Python · Flask · Node.js · Express

@@ -1,7 +1,7 @@
 #!/bin/bash
 cd "$(dirname "$0")/.." || exit 1
 
-PID_FILE="Test-Environment/logs/pids.txt"
+PID_FILE="demo/logs/pids.txt"
 
 echo "====================================================="
 echo "   Stopping Security Middleware Test Environment"

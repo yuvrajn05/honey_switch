@@ -1,4 +1,4 @@
-package com.security.middleware;
+package com.honeyswitch.proxy;
 
 import java.io.*;
 import java.net.HttpURLConnection;
@@ -22,11 +22,11 @@ import org.eclipse.jetty.server.handler.HandlerList;
 import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.eclipse.jetty.servlet.ServletHolder;
 
-public class SecurityMiddleware {
+public class ProxyServer {
 
   public static void main(String[] args) {
     if (args.length < 1) {
-      System.out.println("Usage: java -jar security-middleware.jar [config-file-path]");
+      System.out.println("Usage: java -jar honeyswitch-proxy.jar <config-file>");
       return;
     }
 

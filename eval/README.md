@@ -1,7 +1,7 @@
 # Evaluation: detection quality and proxy overhead
 
-Measurements of the **current** proxy (`MiddleWare-Interception`, regex detector,
-unchanged), run on 2026-12-11. Everything below can be reproduced with the
+Baseline measurements of the original proxy (regex detector, commit `1e2e336`),
+run on 2026-12-11. Everything below can be reproduced with the
 commands at the end.
 
 ## Detection
@@ -102,10 +102,10 @@ python3 eval/build_dataset.py /tmp/SecLists
 
 # 2. start the backends and the proxy, with DB logging off
 #    (logging only records attacks; it does not change routing)
-(cd MiddleWare-Interception && mvn -q package)
-(cd Test-Environment && npm ci && (node app.js &) && (node honeypot.js &))
-sed 's/^logging.enabled=true/logging.enabled=false/' MiddleWare-Interception/config.properties > /tmp/eval.properties
-java -jar MiddleWare-Interception/target/security-middleware-1.0.0.jar /tmp/eval.properties &
+mvn -q package
+(cd demo && npm ci && (node app.js &) && (node honeypot.js &))
+sed 's/^logging.enabled=true/logging.enabled=false/' proxy/config.properties > /tmp/eval.properties
+java -jar proxy/target/honeyswitch-proxy.jar /tmp/eval.properties &
 
 # 3. detection
 python3 eval/run_eval.py

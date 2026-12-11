@@ -1,8 +1,7 @@
 #!/bin/bash
 cd "$(dirname "$0")/.." || exit 1
 
-TEST_ENV="Test-Environment"
-MW="MiddleWare-Interception"
+TEST_ENV="demo"
 
 echo "====================================================="
 echo "   Security Middleware Test Environment Setup"
@@ -26,17 +25,14 @@ if [ ! -d "$TEST_ENV/node_modules" ]; then
     echo "✓ Node.js dependencies installed"
 fi
 
-echo "Building Java middleware..."
-cd "$MW" || exit 1
-
-mvn clean package
+echo "Building Java proxy..."
+mvn -q clean package
 if [ $? -eq 0 ]; then
     echo "✓ Java dependencies installed and project built"
 else
     echo "✗ Maven build failed"
     exit 1
 fi
-cd ..
 
 echo "Setting up MariaDB database..."
 # Credentials live in a git-ignored .env file (template: .env.example).
@@ -52,10 +48,10 @@ set -a
 . ./.env
 set +a
 
-if MYSQL_PWD="$DB_PASSWORD" mariadb -u "$DB_USERNAME" < "$MW/sql/setup_db.sql"; then
+if MYSQL_PWD="$DB_PASSWORD" mariadb -u "$DB_USERNAME" < db/setup_db.sql; then
     echo "✓ Database setup complete"
 else
-    echo "✗ Database setup failed — run $MW/sql/setup_db.sql manually if needed"
+    echo "✗ Database setup failed — run db/setup_db.sql manually if needed"
 fi
 echo
 
@@ -72,7 +68,7 @@ HONEYPOT_PID=$!
 echo "✓ Honeypot server (PID: $HONEYPOT_PID)"
 
 cd ..
-java -jar "$MW/target/security-middleware-1.0.0.jar" "$MW/config.properties" > "$TEST_ENV/logs/middleware.log" 2>&1 &
+java -jar proxy/target/honeyswitch-proxy.jar proxy/config.properties > "$TEST_ENV/logs/middleware.log" 2>&1 &
 MIDDLEWARE_PID=$!
 echo "✓ Security middleware (PID: $MIDDLEWARE_PID)"
 
@@ -84,6 +80,6 @@ echo "All services started:"
 echo "  Middleware (send traffic here): http://localhost:8080"
 echo "  Real backend:                   http://localhost:3001"
 echo "  Honeypot:                       http://localhost:3002"
-echo "Dashboard: cd $MW/python_interface && python app.py  (http://localhost:5000)"
-echo "To stop all services, run: ./ControlScripts/stop.sh"
+echo "Dashboard: cd dashboard && python app.py  (http://localhost:5000)"
+echo "To stop all services, run: ./scripts/stop.sh"
 echo "====================================================="
