@@ -37,8 +37,9 @@ jobs:
           for i in $(seq 60); do curl -sf localhost:8081/actuator/health >/dev/null && curl -sf localhost:8080/api/users >/dev/null && break; sleep 2; done
           curl -sf localhost:8080/api/users | grep alice > /dev/null
           curl -sf "localhost:8080/api/users?q=1%27%20OR%20%271%27%3D%271" | grep '"status":"success"' > /dev/null
+          curl -sf "localhost:8080/api/users/1%27%20OR%20%271%27%3D%271" | grep '"status":"success"' > /dev/null
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8081/api/attacks)" = 401
-          curl -sf -H "X-API-Key: $ADMIN_API_KEY" localhost:8081/api/stats/summary | tee /dev/stderr | grep '"totalAttacks":1' > /dev/null
+          curl -sf -H "X-API-Key: $ADMIN_API_KEY" localhost:8081/api/stats/summary | tee /dev/stderr | grep '"totalAttacks":2' > /dev/null
       - name: Logs on failure
         if: failure()
         run: docker compose logs
