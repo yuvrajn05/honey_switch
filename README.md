@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/yuvrajn05/honey_switch/actions/workflows/ci.yml/badge.svg)](https://github.com/yuvrajn05/honey_switch/actions/workflows/ci.yml)
 
+**Live demo:** https://honeyswitch-demo.onrender.com (free tier: the first request after 15 idle minutes takes about a minute)
+
 A security reverse proxy written in Java (Jetty 12). It inspects every incoming HTTP request for **SQL injection, XSS, command injection (RCE) and path traversal**. Clean requests are forwarded to the real backend. Suspicious ones are silently diverted to a **honeypot** decoy that answers with fake success, and the attacker's IP, request and payload are logged to MariaDB. A Spring Boot admin API and a Flask dashboard read the attack log.
 
 Started as a course project (Feb–Apr 2025), then rebuilt with a measured detector, a Spring Boot API, rate limiting, Docker Compose and CI.
