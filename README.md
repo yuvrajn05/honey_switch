@@ -22,6 +22,10 @@ The 0.0% false-positive rate is on generated normal inputs. Real traffic will se
 
 ## Screenshots
 
+Demo page (`demo/public/index.html`, served through the proxy at `/`). Each button sends a request; the page shows which backend answered.
+
+![Live demo page](docs/screenshots/live-demo.png)
+
 Flask dashboard. The top four rows are real attacks sent through the proxy; the rest is sample data from `dashboard/populate_db.py`.
 
 ![Dashboard: attack log](docs/screenshots/dashboard-logs.png)
@@ -64,10 +68,11 @@ For each request the proxy:
 | `admin-api/` | Spring Boot admin/analytics API: read-only JSON over the attack log, protected by an API key |
 | `db/` | Database schema (`setup_db.sql`) and reset script |
 | `dashboard/` | Flask dashboard (`app.py`) and a sample-data generator (`populate_db.py`) |
-| `demo/` | Demo real backend (`app.js`) and honeypot (`honeypot.js`) |
+| `demo/` | Demo real backend (`app.js`, also serves the demo page in `public/`) and honeypot (`honeypot.js`) |
 | `scripts/` | `setup.sh` (build and start everything) and `stop.sh` |
 | `docs/screenshots/` | README screenshots |
 | `.github/workflows/` | CI workflow |
+| `render/`, `render.yaml` | Single-container image and Blueprint for the public demo on Render |
 | `eval/` | Labelled detection test set, evaluation script and k6 benchmark, with results |
 
 ## Running it with Docker (recommended)
@@ -81,12 +86,23 @@ docker compose up --build
 
 | Service | URL | Notes |
 |---|---|---|
-| proxy | http://localhost:8080 | Send all traffic here |
+| proxy | http://localhost:8080 | Send all traffic here; `/` is the demo page |
 | dashboard | http://localhost:5000 | Flask attack-log viewer |
 | admin-api | http://localhost:8081 | Needs the `X-API-Key` header (see below) |
 | backend, honeypot, db | not published | Reachable only inside the compose network, so traffic has to go through the proxy |
 
 The database lives in the `db-data` volume, so logged attacks survive `docker compose down`. `docker compose down -v` deletes it. The Java images are built in two stages: Maven compiles the jar, and only the jar is copied into a JRE image. All services run as non-root users.
+
+## Public demo on Render
+
+`render/Dockerfile` packs the proxy, the real backend and the honeypot into one container for Render's free plan (512 MB RAM, one public port). It has no MariaDB, so attacks are routed but not logged, and there is no dashboard or admin API. Under `docker run --memory=512m` it used 82 MiB after the six demo requests.
+
+```bash
+docker build -f render/Dockerfile -t honeyswitch-render .
+docker run --rm -p 8080:8080 honeyswitch-render    # open http://localhost:8080
+```
+
+To deploy: Render dashboard → New → Blueprint → this repo (reads `render.yaml`). Free services sleep after 15 idle minutes, so the first request after that takes about a minute. Behind Render's load balancer every visitor shares one client IP, so the 600/min rate limit is one shared limit.
 
 ## Running it without Docker (Linux / WSL)
 
