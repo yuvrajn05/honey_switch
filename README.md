@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/yuvrajn05/honey_switch/actions/workflows/ci.yml/badge.svg)](https://github.com/yuvrajn05/honey_switch/actions/workflows/ci.yml)
 
-A security reverse proxy written in Java (Jetty). It inspects every incoming HTTP request for **SQL injection, XSS, command injection (RCE) and path traversal**. Clean requests are forwarded to the real backend. Suspicious ones are silently diverted to a **honeypot** decoy that answers with fake success, and the attacker's IP, request and payload are logged to MariaDB. A Spring Boot admin API and a Flask dashboard read the attack log.
+A security reverse proxy written in Java (Jetty 12). It inspects every incoming HTTP request for **SQL injection, XSS, command injection (RCE) and path traversal**. Clean requests are forwarded to the real backend. Suspicious ones are silently diverted to a **honeypot** decoy that answers with fake success, and the attacker's IP, request and payload are logged to MariaDB. A Spring Boot admin API and a Flask dashboard read the attack log.
 
 Started as a course project (Feb–Apr 2025), then rebuilt with a measured detector, a Spring Boot API, rate limiting, Docker Compose and CI.
 
@@ -167,10 +167,9 @@ The detection evaluation and the k6 benchmark are run by hand. See [`eval/`](eva
 - Detection is regex-based. The normal inputs in the test set are generated, so real traffic will see some false positives. Fragments, LDAP injection and format-string attacks are not caught.
 - The URL path itself is not inspected, only parameters, headers and the body. An attack placed only in the path (`/files/../../etc/passwd`) gets through.
 - The `security.check.*` switches in `config.properties` are not read by the code yet; every part listed above is always checked.
-- Jetty 9.4 is end of life. Moving to Jetty 12 means switching from `javax.servlet` to `jakarta.servlet`.
 - On Linux the block button always uses `ip6tables`, so blocking an IPv4 address fails. In Docker the dashboard has no firewall access, so the button does nothing there.
 - Behind Docker's port mapping, requests sent from the same machine all come from the Docker gateway IP, so they share one rate-limit bucket.
 
 ## Tech stack
 
-Java 17 · Jetty 9 · Spring Boot 4 · Maven · JUnit 5 · Docker Compose · GitHub Actions · k6 · MariaDB (JDBC) · Python · Flask · Node.js · Express
+Java 17 · Jetty 12 · Spring Boot 4 · Maven · JUnit 5 · Docker Compose · GitHub Actions · k6 · MariaDB (JDBC) · Python · Flask · Node.js · Express

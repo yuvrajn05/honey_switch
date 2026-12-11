@@ -43,6 +43,21 @@ Per-category tables are in `results/baseline-test/` and `results/test/`. The mis
 
 **Speed:** the old and new proxies were benchmarked back to back with the same k6 run (50 VUs, 30 s): 12,804 vs 12,520 requests/s. That 2% difference is within run-to-run noise, so the extra decoding and rules have no measurable cost. Raw k6 summaries for the new proxy are in `results/v2/`.
 
+## Jetty 9.4 → 12.1 upgrade check
+
+The proxy moved from Jetty 9.4 (end of life) to Jetty 12.1. Two checks show the upgrade changed nothing:
+- **Detection:** `python3 eval/run_eval.py test` through the Jetty 12 proxy rewrote `results/test/` with no git diff (same 1,487 / 107 / 0 / 1,243 confusion matrix).
+- **Speed:** both versions benchmarked back to back with the same k6 runs, two rounds each (raw summaries in `results/jetty12/`):
+
+| | Jetty 9.4 | Jetty 12.1 |
+|---|---|---|
+| Requests/s, 50 VUs, 30 s | 11,988 / 12,071 | 11,936 / 12,268 |
+| p50 at 50 req/s | 1.29 / 1.41 ms | 1.50 / 1.44 ms |
+| p99 at 50 req/s | 2.86 / 2.75 ms | 2.92 / 2.83 ms |
+| Failed requests | 0 | 0 |
+
+The differences are within the run-to-run spread. The machine was busier during this run than during the earlier benchmarks, so absolute latencies are about twice as high for both versions. Compare columns only within one table.
+
 ## Baseline (original detector, whole set)
 
 ### Detection
