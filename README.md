@@ -24,7 +24,7 @@ The 0.0% false-positive rate is on generated normal inputs. Real traffic will se
 
 ## Screenshots
 
-Demo page (`demo/public/index.html`, served through the proxy at `/`). Each button sends a request; the page shows which backend answered.
+Demo page (`demo/public/index.html`, served through the proxy at `/`). Each button loads an example attack into the box with a one-line explanation; you can edit it before pressing Send, and the page shows which backend answered.
 
 ![Live demo page](docs/screenshots/live-demo.png)
 

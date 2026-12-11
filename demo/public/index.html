@@ -21,17 +21,25 @@ honeypot. The honeypot answers with a fake success after a 2&nbsp;s delay, so th
 no block. Source: <a href="https://github.com/yuvrajn05/honey_switch">github.com/yuvrajn05/honey_switch</a>.</p>
 
 <h2>Try a request</h2>
+<p>Pick an example to load it into the box, edit it if you like, then press Send.</p>
 <div id="presets">
-  <button data-q="">Normal request</button>
-  <button data-q="1' OR '1'='1">SQL injection</button>
-  <button data-q="<script>alert(1)</script>">XSS</button>
-  <button data-q="; cat /etc/passwd">Command injection</button>
-  <button data-q="../../etc/passwd">Path traversal</button>
+  <button type="button" data-q="hello world"
+    data-why="Ordinary input with nothing suspicious in it. It should reach the real backend.">Normal request</button>
+  <button type="button" data-q="1' OR '1'='1"
+    data-why="SQL injection: the quote closes the string in the app's SQL query, and OR '1'='1' makes the condition always true, so the query returns every row instead of one.">SQL injection</button>
+  <button type="button" data-q="<script>alert(1)</script>"
+    data-why="Cross-site scripting (XSS): if the app echoes this into a page, the browser runs it as JavaScript, which could steal another user's session.">XSS</button>
+  <button type="button" data-q="; cat /etc/passwd"
+    data-why="Command injection: if the app passes this value to a shell command (for example ping <value>), the ; ends that command and starts a new one. Here cat /etc/passwd would print the server's list of user accounts.">Command injection</button>
+  <button type="button" data-q="../../etc/passwd"
+    data-why="Path traversal: if the app builds a file path from this value, each ../ climbs one folder up, escaping the app's folder to read /etc/passwd.">Path traversal</button>
 </div>
 <form id="custom">
-  <label for="q">Or your own value for <code>?q=</code></label>
-  <input id="q" autocomplete="off" placeholder="e.g. hello world">
-  <button type="submit" style="margin-top:0.5rem">Send</button>
+  <label for="q">Value for <code>?q=</code></label>
+  <input id="q" autocomplete="off" value="hello world">
+  <p id="why" aria-live="polite"></p>
+  <p>Will send: <code id="preview"></code></p>
+  <button type="submit">Send</button>
 </form>
 
 <h2>Result</h2>
@@ -71,12 +79,25 @@ no block. Source: <a href="https://github.com/yuvrajn05/honey_switch">github.com
     }
   }
 
+  const input = document.getElementById('q');
+  const why = document.getElementById('why');
+  const preview = () => {
+    document.getElementById('preview').textContent =
+      'GET /api/users' + (input.value ? '?q=' + encodeURIComponent(input.value) : '');
+  };
+  input.addEventListener('input', () => { why.textContent = ''; preview(); });
+  preview();
+
   document.getElementById('presets').addEventListener('click', e => {
-    if (e.target.dataset.q !== undefined) send(e.target.dataset.q);
+    if (e.target.dataset.q === undefined) return;
+    input.value = e.target.dataset.q;
+    why.textContent = e.target.dataset.why;
+    preview();
+    input.focus();
   });
   document.getElementById('custom').addEventListener('submit', e => {
     e.preventDefault();
-    send(document.getElementById('q').value);
+    send(input.value);
   });
 </script>
 </body>
