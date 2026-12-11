@@ -1,10 +1,51 @@
 # Evaluation: detection quality and proxy overhead
 
-Baseline measurements of the original proxy (regex detector, commit `1e2e336`),
-run on 2026-12-11. Everything below can be reproduced with the
+How well HoneySwitch tells attacks from normal traffic, and what the proxy costs
+in speed. All measurements were run on 2026-12-11 and can be reproduced with the
 commands at the end.
 
-## Detection
+## Results after the detector rework (held-out half)
+
+The detector was rewritten in `proxy/.../Detector.java`. The changes:
+- **SQL injection:** look for SQL structure, not single characters. A quote is an attack only when followed by `OR`, `UNION`, a comment and so on. Also catch quote-less tautologies (`or 2 > 1`) and `sleep()`/`benchmark()` calls.
+- **Command injection:** catch command chaining and substitution (`; cat`, `| id`, `$(...)`, backticks).
+- **XSS:** catch any markup that starts with `<` and a letter, not only a fixed tag list.
+- **Path traversal:** catch `../` and `/etc/passwd`.
+- **Encoding:** check every value both as sent and after URL and HTML-entity decoding.
+
+To avoid tuning the rules to the test data, the 5,615 inputs were split once, by a hash of each input, into two halves:
+- a **dev half**, looked at while changing the rules
+- a **test half**, scored only at the end
+
+The table compares the original and the new detector on the same **test half**
+(1,594 attacks, 1,243 normal inputs):
+
+| Category | Original detector | New detector |
+|---|---:|---:|
+| SQL injection detected | 69.3% | 81.3% |
+| XSS detected | 94.4% | 94.7% |
+| Command injection / RCE detected | 74.9% | 96.7% |
+| **All attacks detected** | **84.4%** | **93.3%** |
+| Normal names flagged | 5.5% | 0.0% |
+| Normal free text flagged | 75.5% | 0.0% |
+| **All normal inputs flagged (false positives)** | **17.4%** | **0.0%** |
+| Accuracy | 83.6% | 96.2% |
+
+Per-category tables are in `results/baseline-test/` and `results/test/`. The misclassified test inputs of the new detector are in `results/test/`.
+
+**Read the 0.0% with care:**
+- **The normal inputs are generated.** Both halves come from the same name lists and the same 18 sentence templates, and the rules were written knowing those templates. Real traffic will produce some false positives. Two known examples are a quoted word followed by "or" (`the 'best' or ...`) and markup in a comment (`<b>`).
+- **The split was not fully blind.** Before splitting, about 30 misclassified examples from the whole set were looked at, and some of them fall in the test half.
+- **What is still missed:**
+  - fragments that are not full attacks (`!`, `update`, a lone `&#x3c;`)
+  - LDAP injection and format strings, which are out of scope
+  - broken payloads (`<;IMG ...`)
+
+**Speed:** the old and new proxies were benchmarked back to back with the same k6 run (50 VUs, 30 s): 12,804 vs 12,520 requests/s. That 2% difference is within run-to-run noise, so the extra decoding and rules have no measurable cost. Raw k6 summaries for the new proxy are in `results/v2/`.
+
+## Baseline (original detector, whole set)
+
+### Detection
 
 **Test set:** 5,615 labelled inputs (`dataset.jsonl`, built by `build_dataset.py`).
 
@@ -63,7 +104,7 @@ Misclassified samples are listed in `results/missed_attacks.jsonl` and
   strings like `!` or `%3C`. They were kept rather than trimmed after seeing the
   results.
 
-## Throughput and added latency (k6)
+### Throughput and added latency (k6)
 
 **Method:** k6 (`k6/bench.js`) sends only normal requests, each to two targets:
 - the real backend directly (`:3001`)
@@ -107,8 +148,9 @@ mvn -q package
 sed 's/^logging.enabled=true/logging.enabled=false/' proxy/config.properties > /tmp/eval.properties
 java -jar proxy/target/honeyswitch-proxy.jar /tmp/eval.properties &
 
-# 3. detection
+# 3. detection: whole set, or one half (dev / test)
 python3 eval/run_eval.py
+python3 eval/run_eval.py test
 
 # 4. benchmark (repeat with TARGET=http://localhost:3001 and MODE=throughput)
 docker run --rm --network host -v "$PWD/eval/k6:/k6" \

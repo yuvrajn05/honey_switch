@@ -70,7 +70,7 @@ The firewall block/unblock buttons in the dashboard run `sudo ip6tables` (Linux)
 
 ## Known limitations
 
-- Detection is regex-based. On a labelled set of 5,615 inputs it sends 84.4% of attacks and 16.1% of normal inputs to the honeypot ([eval/](eval/README.md)). The SQLi pattern treats any `'` or `;` as an attack, so legitimate input like `O'Brien` is sent to the honeypot.
+- Detection is regex-based. On a held-out labelled set it catches 93.3% of attacks and flags 0.0% of the normal inputs ([eval/](eval/README.md)). The normal inputs are generated, so real traffic will see some false positives. Fragments, LDAP injection and format-string attacks are not caught.
 - On Linux the block button always uses `ip6tables`, so blocking an IPv4 address fails.
 
 ## Tech stack

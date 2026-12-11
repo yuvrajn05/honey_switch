@@ -1,0 +1,15 @@
+{
+  "samples_scored": 2837,
+  "errors": 0,
+  "detection_rate": 0.8437892095357591,
+  "false_positive_rate": 0.1737731295253419,
+  "precision": 0.8616271620755925,
+  "accuracy": 0.8360944659851957,
+  "confusion": {
+    "tp": 1345,
+    "fn": 249,
+    "fp": 216,
+    "tn": 1027
+  },
+  "error_breakdown": {}
+}
